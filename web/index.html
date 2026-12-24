@@ -15,7 +15,7 @@ main,header{max-width:1060px;margin:auto;padding:0 24px}header,nav,.line{display
 <div id="stats"></div>
 <details><summary>Как читать отчёт и запустить проверку</summary>
 <p>Здесь собраны места для сверки. Литературные повторы, имена и старые формы могут быть верными. В разделе «Словарь» показано по одному примеру каждого неизвестного слова на книгу. Правка меняет только показанное вхождение.</p>
-<p>Проверка всей полки идёт каждые шесть часов. Для ручного запуска откройте «Проверить заново» → Run workflow. Для дополнительной проверки прозы введите ID выбранной книги. Для обычной проверки оставьте поле пустым.</p>
+<p>Проверка всей полки идёт каждые шесть часов. Для ручного запуска откройте «Проверить заново» → Run workflow. Для дополнительной проверки прозы введите ID выбранной книги. Для обычной проверки оставьте поле пустым. После завершения обновите страницу.</p>
 <p>Решения сохраняются в этом браузере. После изменения файла устаревшие правки не отправляются. Для удаления выделенного знака оставьте замену пустой. Ссылки и дубли проверяются вручную.</p>
 </details>
 <details><summary id="exTitle">Словарь исключений</summary><div id="except"></div></details></section>
@@ -45,7 +45,10 @@ const total=b=>Object.values(b.counts).reduce((s,n)=>s+n,0);
 function accepted(){return Object.values(db.decisions).filter(x=>x&&books.some(b=>x[2]===b.id&&x[1]===b.sha))}
 async function get(path){let r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error('Не удалось загрузить '+path);return r.json()}
 async function start(){
- let c=await get('catalog.json');books=c.books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
+ let c=await get('catalog.json');
+ const names={e_cyclops:'Киклоп',e_rhesus:'Рес'};
+ for(const b of c.books)if(b.id===b.title && names[b.id])b.title=names[b.id];
+ books=c.books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
  el('meta').textContent=books.length+' произведений и разделов · '+books.reduce((n,b)=>n+b.blocks,0).toLocaleString('ru')+' блоков · '+(c.spell?'Hunspell · ':'')+'версия '+c.rev.slice(0,7);
  books.forEach(b=>addOpt('book',b.title+' · '+total(b),b.id));
  let id=location.hash.slice(1);el('book').value=books.find(b=>b.id===id)?.id||books.find(b=>b.id==='paradise')?.id||books[0].id;
@@ -113,7 +116,7 @@ function packet(){
    batch.push(x);let p=node('p');p.append(btn('Отменить',()=>{for(let k in db.decisions)if(db.decisions[k]===x)delete db.decisions[k];save();packet()}),' '+books.find(b=>b.id===x[2]).title+' · '+JSON.stringify(x[5])+' → '+JSON.stringify(x[6]));el('summary').append(p)
  }
  if(!batch.length){el('box').close();return}
- el('batchInfo').textContent='В пакете '+batch.length+' из '+all.length+'. После слияния обновите отчёт.';
+ el('batchInfo').textContent='В пакете '+batch.length+' из '+all.length+'. После слияния обновите отчёт. Прежние решения для изменённых файлов станут недоступны.';
  el('packet').value=JSON.stringify(batch);el('copy').textContent='1. Скопировать';if(!el('box').open)el('box').showModal()
 }
 el('send').onclick=packet;el('close').onclick=()=>el('box').close();

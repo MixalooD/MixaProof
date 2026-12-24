@@ -34,7 +34,7 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: .cache
-          key: books-${{ hashFiles('scan.py','books.py') }}-${{ env.REV }}-${{ inputs.book }}-${{ github.run_attempt }}
+          key: books-${{ hashFiles('scan.py','books.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             books-${{ hashFiles('scan.py','books.py') }}-
       - name: Русский словарь
