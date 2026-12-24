@@ -1,16 +1,50 @@
 name: MixaProof
 on:
   workflow_dispatch:
+    inputs:
+      book:
+        description: 'ID одной книги для LanguageTool (пусто — обычная проверка всех)'
+        required: false
+        type: string
   push:
     branches: [main]
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+concurrency:
+  group: proof-pages
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
-  inventory:
-    runs-on: ubuntu-latest
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
-          repository: MixalooD/book-mixa-3
           persist-credentials: false
-      - run: ls data/b-*.js | wc -l
+      - uses: actions/checkout@v4
+        with:
+          repository: MixalooD/book-mixa-3
+          ref: main
+          path: library
+          persist-credentials: false
+      - name: Версия библиотеки
+        run: echo "REV=$(git -C library rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: books-${{ hashFiles('scan.py','books.py') }}-${{ env.REV }}-${{ inputs.book }}-${{ github.run_attempt }}
+          restore-keys: |
+            books-${{ hashFiles('scan.py','books.py') }}-
+      - name: Русский словарь
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y hunspell hunspell-ru
+          echo "опечаатка" | hunspell -d ru_RU -l | grep опечаатка
+      - if: inputs.book != ''
+        run: python -m pip install 'language_tool_python>=3.0,<4'
+      - name: Проверка книг
+        env:
+          DEEP: ${{ inputs.book }}
+        run: python scan.py library web
