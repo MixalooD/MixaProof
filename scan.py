@@ -14,6 +14,7 @@ for key,t in re.findall(r"^\s*(\w+):\s*(?:\{\s*title:\s*|\[)'([^']+)'",index,re.
         titles.setdefault(key,t)
 for key,t in re.findall(r"\['([a-z]+)', '([^']+)', '[Α-ω]",index):
     titles['e_'+key]=t
+titles.update(e_bacchaez='Вакханки · Зелинский',e_bacchae='Вакханки · Анненский')
 spell=shutil.which('hunspell')
 if not spell and os.getenv('CI'):
     raise RuntimeError('Нужен Hunspell')
@@ -80,15 +81,36 @@ def scan(key,book,extended):
                 lt=language_tool_python.LanguageTool('ru')
             for hit in lt.check(masked.replace('\0',' ')):
                 a=hit.offset; z=a+hit.error_length
-                if a<z<=len(t) and '\0' not in masked[a:z] and hit.rule_issue_type!='misspelling':
+                if a<z<=len(t) and '\0' not in masked[a:z] and getattr(hit,'rule_issue_type','')!='misspelling':
                     add('Грамматика',a,z,next(iter(hit.replacements),None),hit.message)
     if spell and words:
         result=subprocess.run([spell,'-d','ru_RU','-i','UTF-8','-l'],input='\n'.join(words)+'\n',text=True,capture_output=True,check=True)
         if 'error' in result.stderr.lower():raise RuntimeError(result.stderr)
-        for w in sorted(set(result.stdout.splitlines())&words.keys(),key=lambda w:(words[w][3],w)):
+        unknown=set(result.stdout.splitlines())&words.keys()
+        known=words.keys()-unknown
+        # Compare to spell-checked forms used elsewhere in the same work.
+        patterns=collections.defaultdict(set)
+        for v in known:
+            if len(v)>30:continue
+            for i in range(len(v)):
+                patterns[v[:i]+v[i+1:]].add(v)
+        def suggest(w):
+            if len(w)>30:return
+            candidates=set(patterns.get(w,()))
+            for i in range(len(w)):
+                short=w[:i]+w[i+1:]
+                if short in known:candidates.add(short)
+                for v in patterns.get(short,()):
+                    if v[:i]==w[:i] and v[i+1:]==w[i+1:]:candidates.add(v)
+                if i:
+                    rev=w[:i-1]+w[i]+w[i-1]+w[i+1:]
+                    if rev in known:candidates.add(rev)
+            if candidates:return min(candidates,key=lambda v:(-words[v][3],v))
+        for w in sorted(unknown,key=lambda w:(words[w][3],w)):
             part,chapter,a,n=words[w]
             t=book[part[0]][part[1]][part[2]]
-            add('Словарь',a,a+len(w),None,f'Нет в словаре · в тексте {n} раз. Показано первое вхождение.')
+            guess=suggest(w)
+            add('Словарь',a,a+len(w),guess,('Вариант из этой книги. ' if guess else '')+f'Нет в словаре · в тексте {n} раз. Показано первое вхождение.')
     return rows
 def files():
     for path in sorted((root/'data').glob('b-*.js')):
@@ -110,7 +132,7 @@ for name,sha,books in sources:
         target=cache/(digest(ver+sha+key)+'.json')
         if not target.exists() or key==deep:
             issues=scan(key,book,key==deep)
-            dump(target,dict(issues=issues,deep=key==deep))
+            dump(target,dict(sha=sha,issues=issues,deep=key==deep))
         data=json.loads(target.read_text())
         shutil.copyfile(target,out/(key+'.json'))
         counts=collections.Counter(r['kind'] for r in data['issues'])

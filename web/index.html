@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MixaProof · Корректор</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#202e2a;font:16px/1.5 system-ui,sans-serif}
+main,header{max-width:1060px;margin:auto;padding:0 24px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-block:20px;border-bottom:1px solid #d3dad3}header strong{font: bold 25px Georgia}strong i{color:#a24328}a{color:#146051;text-underline-offset:4px}h1{font:normal clamp(31px,5vw,47px)/1.1 Georgia;margin:14px 0}h2{font:normal 27px Georgia;margin:0}small,#meta,.muted{color:#576860;font-size:14px}button,select,input,.btn,textarea{font:inherit;color:inherit;background:white;border:1px solid #c7d2cb;padding:10px 14px;border-radius:9px;min-height:44px;max-width:100%}button,.btn,summary{cursor:pointer}.btn{text-decoration:none}button:hover,.btn:hover{border-color:#155849}button:disabled{opacity:.5;cursor:default}.main,button[aria-pressed=true]{background:#155849;color:white;border-color:#155849}nav{justify-content:flex-start;gap:7px}section{margin:25px 0}.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}#book{width:100%}label{display:grid;gap:4px;min-width:0}label span{font-weight:600;font-size:13px}article,dialog{background:#fffefa;border:1px solid #dddcd5;padding:22px;border-radius:15px;margin:14px auto}dialog{width:min(94%,620px);margin:auto}dialog::backdrop{background:#132a2488}p{overflow-wrap:anywhere}article p{font:21px/1.65 Georgia;white-space:pre-wrap;margin:16px 0}mark{background:#ffe1bb;color:#773316;border-bottom:2px solid #b84d25;padding:1px 2px}article input{flex:1;min-width:135px}article .line{justify-content:flex-start;gap:8px}b{color:#964529}article small{overflow-wrap:anywhere}#list{margin-top:8px}#stats{padding:15px 0 0}#pages{margin-bottom:60px}#notice{color:#913815}textarea{width:100%;font:14px monospace}details{margin:16px 0}#summary{max-height:30vh;overflow:auto}#summary p{margin:6px 0}#summary button{min-height:36px;padding:6px 9px}#statusbar{position:sticky;top:0;background:#f6f5f0f5;padding:12px 0;border-bottom:1px solid #d3dad3;z-index:2}summary{color:#155849}#except button{margin:4px}
+@media(max-width:650px){header,main{padding-inline:14px}header strong{font-size:21px}.filters{grid-template-columns:1fr 1fr}.filters label:first-child{grid-column:1/-1}section{margin:17px 0}article{padding:15px}article p{font-size:19px}button,.btn,select,input{padding:10px;font-size:15px}article input{flex:1 0 100%}header a{font-size:14px}#statusbar{gap:6px}#statusbar nav{gap:4px}}
+</style>
+<header><strong>Mixa<i>Proof</i></strong><nav><a href="https://mixalood.github.io/book-mixa-3/">К библиотеке</a> · <a href="https://github.com/MixalooD/MixaProof/actions/workflows/check.yml" target="_blank" rel="noopener">Проверить заново ↗</a></nav></header>
+<main>
+<section><div id="meta">Загружаю каталог…</div><h1>Вычитка книг</h1>
+<div class="filters"><label><span>Произведение</span><select id="book"></select></label>
+<label><span>Тип замечания</span><select id="kind"></select></label>
+<label><span>Поиск по тексту</span><input type="search" id="q" placeholder="Слово или глава"></label></div>
+<div id="stats"></div>
+<details><summary>Как читать отчёт и запустить проверку</summary>
+<p>Здесь собраны места для сверки. Литературные повторы, имена и старые формы могут быть верными. В разделе «Словарь» показано по одному примеру каждого неизвестного слова на книгу. Правка меняет только показанное вхождение.</p>
+<p>Проверка всей полки идёт каждые шесть часов. Для ручного запуска откройте «Проверить заново» → Run workflow. Для дополнительной проверки прозы введите ID выбранной книги. Для обычной проверки оставьте поле пустым.</p>
+<p>Решения сохраняются в этом браузере. После изменения файла устаревшие правки не отправляются. Для удаления выделенного знака оставьте замену пустой. Ссылки и дубли проверяются вручную.</p>
+</details>
+<details><summary id="exTitle">Словарь исключений</summary><div id="except"></div></details></section>
+<div class="line" id="statusbar"><nav id="tabs"></nav><button class="main" id="send" disabled>Правки · 0</button></div>
+<div id="notice" role="alert"></div><div id="list"></div><nav id="pages"></nav>
+<dialog id="box"><div class="line"><h2>Пакет правок</h2><button id="close">Закрыть</button></div>
+<p>Сверьте замены из всех книг. Удалить замену из пакета можно кнопкой «Отменить».</p><div id="summary"></div>
+<p id="batchInfo"></p><textarea readonly rows="3" id="packet" aria-label="Пакет для GitHub"></textarea>
+<nav><button class="main" id="copy">1. Скопировать</button><a class="btn" href="https://github.com/MixalooD/book-mixa-3/actions/workflows/mixaproof.yml" target="_blank" rel="noopener">2. Открыть GitHub ↗</a></nav>
+<p>В GitHub нажмите Run workflow, оставьте main, вставьте пакет в поле «Правки» и запустите. Откройте результат запуска, проверьте изменения в Pull Request и подтвердите слияние. Если GitHub запретит создание PR, в результате будет ссылка для ручного создания.</p></dialog>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), reader='https://mixalood.github.io/book-mixa-3/', limit=15;
+const node=(tag,text='',cls='')=>{let n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
+const btn=(s,fn,cls)=>{let b=node('button',s,cls);b.onclick=fn;return b};
+const addOpt=(id,s,v)=>el(id).add(new Option(s,v));
+let books=[],data=[],tab=0,page=0,seq=0,db={decisions:{},except:[]};
+try{db=JSON.parse(localStorage.getItem('mixaproof.v1'))||db}catch{}
+const key=(b,r)=>[b.sha,b.id,...r.part,r.offset,r.kind].join(':');
+function save(){
+ try{localStorage.setItem('mixaproof.v1',JSON.stringify(db))}catch{el('notice').textContent='Не удалось сохранить решения. Скопируйте пакет до закрытия вкладки.'}
+ render()
+}
+const current=()=>books.find(b=>b.id===el('book').value);
+const total=b=>Object.values(b.counts).reduce((s,n)=>s+n,0);
+function accepted(){return Object.values(db.decisions).filter(x=>x&&books.some(b=>x[2]===b.id&&x[1]===b.sha))}
+async function get(path){let r=await fetch(path,{cache:'no-store'});if(!r.ok)throw Error('Не удалось загрузить '+path);return r.json()}
+async function start(){
+ let c=await get('catalog.json');books=c.books.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
+ el('meta').textContent=books.length+' произведений и разделов · '+books.reduce((n,b)=>n+b.blocks,0).toLocaleString('ru')+' блоков · '+(c.spell?'Hunspell · ':'')+'версия '+c.rev.slice(0,7);
+ books.forEach(b=>addOpt('book',b.title+' · '+total(b),b.id));
+ let id=location.hash.slice(1);el('book').value=books.find(b=>b.id===id)?.id||books.find(b=>b.id==='paradise')?.id||books[0].id;
+ await load()
+}
+async function load(){
+ const b=current(),i=++seq;data=[];page=tab=0;el('q').value='';el('notice').textContent='';
+ history.replaceState(null,'','#'+b.id);el('kind').replaceChildren();addOpt('kind','Все типы','');
+ Object.entries(b.counts).forEach(([k,n])=>addOpt('kind',k+' · '+n,k));
+ el('stats').textContent=b.blocks.toLocaleString('ru')+' блоков · ID '+b.id+(b.deep?' · LanguageTool':'');
+ render();el('list').textContent='Загрузка…';
+ const result=await get(b.id+'.json?v='+b.sha);
+ if(i!==seq)return;
+ if(result.sha!==b.sha)throw Error('Обновился отчёт. Перезагрузите страницу.');
+ data=result.issues;render()
+}
+function state(b,r){
+ let k=key(b,r);
+ if(Object.hasOwn(db.decisions,k))return db.decisions[k]?1:2;
+ return r.kind==='Словарь'&&db.except.includes(r.ctx[1])?2:0
+}
+function card(b,r){
+ let n=node('article'),k=key(b,r),[pre,old,post]=r.ctx,head=node('div','','line'),pos=r.part[0]==='b';
+ let a=node('a',pos?'Блок '+(r.part[1]+1):'Открыть книгу');a.href=reader+'#'+b.id+(pos?'@'+r.part[1]:'');a.target='_blank';a.rel='noopener';
+ head.append(node('b',r.kind),node('small',r.chapter),a);n.append(head);
+ let p=node('p');p.append(pre,node('mark',old.replace(/ /g,'·').replace(/[\u200b\ufeff]/g,'⟨​⟩')),post);n.append(p);
+ if(r.tip)n.append(node('small',r.tip));
+ let actions=node('div','','line');actions.style.marginTop='12px';
+ if(tab){
+   if(tab===1)n.append(node('p','→ '+(db.decisions[k][6]||'Удалить')));
+   actions.append(btn('Вернуть к проверке',()=>{delete db.decisions[k];if(r.kind==='Словарь')db.except=db.except.filter(w=>w!==old);save()}))
+ }else{
+   if(!r.locked){
+    let inp=node('input');inp.value=r.new??old;inp.placeholder='Удалить выделенное';inp.maxLength=200;inp.setAttribute('aria-label','Замена');
+    let ok=btn('Принять',()=>{db.decisions[k]=[b.file,b.sha,b.id,r.part,r.offset,old,inp.value];save()},'main');
+    inp.oninput=()=>{ok.disabled=inp.value===old||/[<>&\x00-\x1f\u2028\u2029]/.test(inp.value);ok.textContent=inp.value?'Принять':'Удалить'};inp.oninput();
+    actions.append(inp,ok)
+   }
+   actions.append(btn('Отклонить',()=>{db.decisions[k]=null;save()}));
+   if(r.kind==='Словарь')actions.append(btn('В исключения',()=>{db.except.push(old);save()}))
+ }
+ n.append(actions);return n
+}
+function render(){
+ const b=current(),q=el('q').value.toLowerCase(),kind=el('kind').value;
+ let sets=[[],[],[]];for(let r of data){
+  if(kind&&r.kind!==kind||q&&!(r.chapter+' '+r.ctx.join('')).toLowerCase().includes(q))continue;
+  sets[state(b,r)].push(r)
+ }
+ el('tabs').replaceChildren(...['Новые','Приняты','Скрыты'].map((s,i)=>{let t=btn(s+' '+sets[i].length,()=>{tab=i;page=0;render()});t.setAttribute('aria-pressed',i===tab);return t}));
+ const items=sets[tab];page=Math.min(page,Math.max(0,Math.ceil(items.length/limit)-1));
+ el('list').replaceChildren(...items.slice(page*limit,(page+1)*limit).map(r=>card(b,r)));
+ if(!items.length)el('list').append(node('p','Здесь пока нет замечаний. Выберите другую книгу или измените фильтры.'));
+ let count=accepted().length;el('send').disabled=!count;el('send').textContent='Правки · '+count;
+ el('pages').replaceChildren();if(items.length>limit){
+  for(let d of [-1,1]){let p=btn(d<0?'← Назад':'Ещё →',()=>{page+=d;render();el('statusbar').scrollIntoView()});p.disabled=page+d<0||(page+d)*limit>=items.length;el('pages').append(p)}
+ }
+ el('exTitle').textContent='Словарь исключений · '+db.except.length;
+ el('except').replaceChildren(...db.except.map(w=>btn(w+' ×',()=>{db.except=db.except.filter(x=>x!==w);save()})))
+}
+function packet(){
+ let all=accepted(),batch=[];el('summary').replaceChildren();
+ for(let x of all){
+   if(batch.length===200||JSON.stringify([...batch,x]).length>58000)break;
+   batch.push(x);let p=node('p');p.append(btn('Отменить',()=>{for(let k in db.decisions)if(db.decisions[k]===x)delete db.decisions[k];save();packet()}),' '+books.find(b=>b.id===x[2]).title+' · '+JSON.stringify(x[5])+' → '+JSON.stringify(x[6]));el('summary').append(p)
+ }
+ if(!batch.length){el('box').close();return}
+ el('batchInfo').textContent='В пакете '+batch.length+' из '+all.length+'. После слияния обновите отчёт.';
+ el('packet').value=JSON.stringify(batch);el('copy').textContent='1. Скопировать';if(!el('box').open)el('box').showModal()
+}
+el('send').onclick=packet;el('close').onclick=()=>el('box').close();
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('packet').value);el('copy').textContent='Скопировано ✓'}catch{el('packet').select();el('copy').textContent='Скопируйте выделенное'}};
+const fail=e=>{el('notice').textContent=e.message;el('list').textContent='Обновите страницу, чтобы повторить.'};
+el('book').onchange=()=>load().catch(fail);el('kind').onchange=el('q').oninput=()=>{page=0;render()};start().catch(fail)
+</script></html>
