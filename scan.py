@@ -12,9 +12,11 @@ index=(root/'index.html').read_text()
 for key,t in re.findall(r"^\s*(\w+):\s*(?:\{\s*title:\s*|\[)'([^']+)'",index,re.M):
     if re.search('[А-Яа-я]',t):
         titles.setdefault(key,t)
-for key,t in re.findall(r"\['([a-z]+)', '([^']+)', '[Α-ω]",index):
+for key,t in re.findall(r"\['([a-z]+)', '([^']+)', '[^']+', '[^']*до н\. э\.",index):
     titles['e_'+key]=t
-titles.update(e_bacchaez='Вакханки · Зелинский',e_bacchae='Вакханки · Анненский')
+titles.update(apelsiny='Любовь к трём апельсинам', voron='Ворон', peterburg='Петербург',
+              e_iphtaur='Ифигения в Тавриде · Еврипид', goethe_iphigenia='Ифигения в Тавриде · Гёте',
+              e_about='О Еврипиде', e_bacchaez='Вакханки · Зелинский',e_bacchae='Вакханки · Анненский')
 spell=shutil.which('hunspell')
 if not spell and os.getenv('CI'):
     raise RuntimeError('Нужен Hunspell')
@@ -139,4 +141,6 @@ for name,sha,books in sources:
         catalog.append(dict(id=key,file=name,sha=sha,title=titles.get(key,key),blocks=sizes[key],counts=counts,deep=data['deep']))
         print(key,sizes[key],sum(counts.values()),flush=True)
 if lt:lt.close()
+print('Без заглавий:', [b['id'] for b in catalog if b['title']==b['id']])
+print('Книг и разделов:', len(catalog), 'Блоков:', sum(sizes.values()))
 dump(out/'catalog.json',dict(books=catalog,rev=os.getenv('REV','local'),spell=bool(spell)))
